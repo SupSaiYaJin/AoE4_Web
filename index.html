@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>帝国时代 IV · 文明图鉴</title>
+<meta name="description" content="帝国时代 IV 全文明兵种、建筑、科技、技能数据查询">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="切换文明列表">
+      <span></span><span></span><span></span>
+    </button>
+    <a class="brand" href="#/">
+      <span class="brand-mark"><i>IV</i></span>
+      <span class="brand-text">
+        <strong>帝国时代 IV · 文明图鉴</strong>
+        <small>文明 / 兵种 / 建筑 / 科技 / 技能</small>
+      </span>
+    </a>
+    <div class="global-search" id="globalSearchWrap">
+      <input id="globalSearch" type="search" placeholder="搜索文明、兵种、建筑、科技…" autocomplete="off" spellcheck="false">
+      <span class="search-kbd">/</span>
+      <div class="search-results hidden" id="searchResults"></div>
+    </div>
+    <div class="top-meta">
+      <span class="ver-dot"></span>游戏版本 <b id="verLabel"></b>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-head">
+        <span>文明列表</span>
+        <small id="civCountLabel"></small>
+      </div>
+      <nav class="civ-nav" id="civNav"></nav>
+      <div class="sidebar-foot">
+        数据提取自本机游戏文件<br>
+        <code>Attrib.sga</code> · <code>LocaleSimplifiedChinese.sga</code>
+      </div>
+    </aside>
+    <div class="sidebar-mask" id="sidebarMask"></div>
+
+    <main class="main" id="main">
+      <div class="loading-box"><div class="spinner"></div><p>正在载入数据…</p></div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span>帝国时代 IV 文明图鉴</span>
+    <span class="sep">·</span>
+    <span>数据来源：游戏文件 <code>Attrib.sga</code> / <code>LocaleSimplifiedChinese.sga</code>，图标与旗帜来自游戏 UI 资源</span>
+    <span class="sep">·</span>
+    <span>游戏版本 <b id="verLabel2"></b></span>
+  </footer>
+</div>
+
+<div class="modal-root hidden" id="modalRoot" aria-hidden="true"></div>
+
+<script src="data/manifest.js"></script>
+<script src="data/search-index.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
