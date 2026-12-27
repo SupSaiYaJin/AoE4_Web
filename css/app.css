@@ -420,7 +420,31 @@ code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 0.9
 .result-summary { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .result-summary b { color: var(--gold-bright); }
 
-/* ============ 条目卡片 ============ */
+/* ============ 分类分组与条目卡片 ============ */
+.item-groups { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+.cat-group { min-width: 0; }
+.cat-group-head {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 12px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.cat-group-head::before {
+  content: ""; width: 3px; height: 15px; flex-shrink: 0;
+  background: linear-gradient(180deg, var(--gold-bright), var(--gold-dim));
+  border-radius: 2px;
+}
+.cat-group-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--font-serif); font-size: 16.5px; letter-spacing: 1.2px; color: var(--text); }
+.cat-group-icon {
+  width: 26px; height: 26px; flex-shrink: 0; border-radius: 6px; overflow: hidden;
+  background: radial-gradient(circle at 40% 30%, #263243, #0e131a 80%);
+  border: 1px solid rgba(210, 171, 99, 0.35);
+  display: inline-grid; place-items: center;
+}
+.cat-group-icon img { width: 100%; height: 100%; object-fit: cover; }
+.cat-count {
+  font-size: 11.5px; color: var(--muted); background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--line-soft); border-radius: 999px; padding: 1px 9px;
+}
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 13px; }
 .item-card {
   display: flex; flex-direction: column; gap: 9px; text-align: left;
@@ -452,6 +476,7 @@ code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 0.9
 .badge.age-2 { color: #9fc2a4; border-color: rgba(127, 174, 92, 0.35); }
 .badge.age-3 { color: #9db8e0; border-color: rgba(110, 150, 210, 0.35); }
 .badge.age-4 { color: #e0b78c; border-color: rgba(210, 150, 90, 0.4); }
+.badge.age.current { font-weight: 700; box-shadow: 0 0 0 1px currentColor; color: var(--gold-bright); background: rgba(210, 171, 99, 0.16); }
 .badge.unique { color: #1a1309; background: linear-gradient(180deg, #e6c37c, #bf9550); border-color: transparent; font-weight: 700; }
 .badge.kind { color: var(--gold); border-color: rgba(210, 171, 99, 0.25); }
 
@@ -512,6 +537,30 @@ code { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 0.9
 .modal-head-info { min-width: 0; flex: 1; }
 .modal-head h2 { margin: 5px 0 2px; font-family: var(--font-serif); font-size: clamp(22px, 3vw, 30px); letter-spacing: 1.5px; color: var(--gold-bright); line-height: 1.25; }
 .modal-en { color: var(--muted); font-size: 12.5px; letter-spacing: 1.2px; }
+.variant-tabs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+  margin: 0 0 14px; padding: 9px 12px;
+  background: rgba(210, 171, 99, 0.07);
+  border: 1px solid rgba(210, 171, 99, 0.22);
+  border-radius: 10px;
+}
+.variant-label { font-size: 11.5px; color: var(--gold); letter-spacing: 1px; margin-right: 2px; white-space: nowrap; }
+.variant-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 8px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+  color: var(--text-2); font-size: 12.5px; transition: all 0.12s;
+}
+.variant-tab:hover { border-color: rgba(210, 171, 99, 0.55); color: var(--gold-bright); }
+.variant-tab.active {
+  background: linear-gradient(180deg, #e2bd74, #bf9550);
+  color: #1b1409; border-color: transparent; font-weight: 700;
+}
+.variant-age {
+  font-size: 10.5px; line-height: 1.55; padding: 0 4px; border-radius: 4px;
+  border: 1px solid rgba(210, 171, 99, 0.32); color: var(--gold);
+}
+.variant-tab.active .variant-age { color: #1b1409; border-color: rgba(0, 0, 0, 0.22); background: rgba(0, 0, 0, 0.07); }
 .modal-desc {
   margin: 0 0 16px; padding: 13px 16px; border-radius: 10px;
   background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line-soft);
@@ -571,6 +620,12 @@ table.data-table td b { color: var(--text); }
   white-space: pre; tab-size: 2;
 }
 body.modal-open { overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .modal-panel, .modal-backdrop { animation: none; }
+  .item-card, .civ-card, .unique-chip, .rel-chip, .chip { transition: none; }
+}
 
 /* 加载动画 */
 .loading-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 100px 20px; color: var(--muted); font-size: 13px; }

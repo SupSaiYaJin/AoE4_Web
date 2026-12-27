@@ -38,6 +38,8 @@
   var ARMOR_SHORT = { melee: "近战", ranged: "远程", fire: "火焰", siege: "攻城" };
   var RESIST_TYPE = { melee: "近战抗性", ranged: "远程抗性", fire: "火焰抗性", siege: "攻城抗性" };
   var ACTIVE_TYPE = { always: "常驻效果", manual: "主动技能", toggle: "切换技能" };
+  var ACTIVE_GROUP_ORDER = ["manual", "toggle", "always", "none"];
+  var ACTIVE_GROUP_LABELS = { manual: "主动技能", toggle: "切换技能", always: "常驻效果", none: "未标注" };
   var EFFECT_TYPE = { passive: "被动", influence: "影响力", bonus: "加成", ability: "技能" };
   var RES_META = {
     food: { label: "食物", cls: "food" },
@@ -332,7 +334,7 @@
 
   function civCardHtml(c) {
     var classes = splitClasses(c.classes).map(function (x) { return '<span class="civ-class-tag">' + esc(x) + "</span>"; }).join("");
-    var tile = c.tile ? " style=\"--tile:url('" + esc(c.tile) + "')\"" : "";
+    var tile = c.tile ? " style=\"--tile:url('../" + esc(c.tile) + "')\"" : "";
     var flag = c.flag ? '<img class="civ-card-flag" src="' + esc(c.flag) + '" alt="' + esc(c.name) + '" loading="lazy">' : "";
     return '<button class="civ-card" data-slug="' + esc(c.slug) + '"' + tile + ">" +
       '<div class="civ-card-top">' + flag +
@@ -352,7 +354,7 @@
     state.lookup = buildLookup(data);
     updateSidebarActive(route.slug);
 
-    var tileStyle = civ.tile ? " style=\"--tile:url('" + esc(civ.tile) + "')\"" : "";
+    var tileStyle = civ.tile ? " style=\"--tile:url('../" + esc(civ.tile) + "')\"" : "";
     var flag = civ.flag ? '<img class="civ-flag" src="' + esc(civ.flag) + '" alt="' + esc(civ.name) + '">' : "";
     var classes = splitClasses(civ.classes).map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("");
     var tabCounts = {
@@ -407,7 +409,7 @@
     }
     el.innerHTML = toolbarHtml(civ, data, tabId) +
       '<div class="result-summary" id="resultSummary"></div>' +
-      '<div class="item-grid" id="itemGrid"></div>';
+      '<div class="item-groups" id="itemGrid"></div>';
     bindToolbar(el, civ, data, tabId);
     updateList(civ, data, tabId);
   }
@@ -433,6 +435,31 @@
     KIND_ORDER.forEach(function (kind) {
       var arr = (data.items[kind] || []).filter(function (it) { return it.unique; });
       if (!arr.length) return;
+      if (kind === "units") {
+        var uMap = new Map();
+        arr.forEach(function (it) {
+          if (!uMap.has(it.baseId)) uMap.set(it.baseId, []);
+          uMap.get(it.baseId).push(it);
+        });
+        var uGroups = [];
+        uMap.forEach(function (vars) {
+          vars.sort(function (a, b) { return (a.age || 0) - (b.age || 0) || String(a.id).localeCompare(String(b.id)); });
+          uGroups.push(vars);
+        });
+        uniqueHtml += '<div class="unique-group"><div class="unique-group-head"><h4>' + KIND_META[kind].label + "</h4><span>" + uGroups.length + " 个兵种" + (arr.length > uGroups.length ? " · " + arr.length + " 个版本" : "") + '</span></div><div class="unique-list">';
+        uGroups.forEach(function (vars) {
+          var rep = vars[0];
+          var multi = vars.length > 1;
+          var title = multi ? deriveBaseName(vars) : rep.name;
+          var ages = vars.map(function (v) { return ageMini(v.age); }).filter(Boolean).join("/");
+          var tip = (multi ? "时代版本：" : "") + vars.map(function (v) { return v.name; }).join(" / ");
+          uniqueHtml += '<button class="unique-chip" data-kind="units" data-id="' + esc(rep.id) + '" title="' + esc(tip) + '">' +
+            smallIconHtml(rep, "units") + '<span class="uc-name">' + esc(title) + "</span>" +
+            (ages ? '<span class="age-mini">' + esc(ages) + "</span>" : "") + "</button>";
+        });
+        uniqueHtml += "</div></div>";
+        return;
+      }
       uniqueHtml += '<div class="unique-group"><div class="unique-group-head"><h4>' + KIND_META[kind].label + "</h4><span>" + arr.length + " 项独特内容</span></div><div class=\"unique-list\">";
       arr.forEach(function (it) {
         uniqueHtml += '<button class="unique-chip" data-kind="' + kind + '" data-id="' + esc(it.id) + '" title="' + esc(it.name) + '">' +
@@ -468,15 +495,27 @@
   /* ================= 筛选与列表 ================= */
   function tabConfig(tabId) {
     if (tabId === "units") {
-      return { kinds: ["units"], cats: ["步兵", "骑兵", "攻城", "海军", "工人", "宗教", "其他"] };
+      return {
+        kinds: ["units"],
+        cats: ["步兵", "骑兵", "攻城", "海军", "工人", "宗教", "其他"],
+        groupCats: ["步兵", "骑兵", "攻城", "海军", "工人", "宗教", "其他"]
+      };
     }
     if (tabId === "buildings") {
-      return { kinds: ["buildings"], cats: ["地标/奇观", "军事", "防御", "经济", "科技", "宗教", "其他"] };
+      return {
+        kinds: ["buildings"],
+        cats: ["地标/奇观", "军事", "防御", "经济", "科技", "宗教", "其他"],
+        groupCats: ["地标/奇观", "军事", "防御", "经济", "科技", "宗教", "其他"]
+      };
     }
     if (tabId === "technologies") {
-      return { kinds: ["technologies", "upgrades"], cats: ["军事", "经济", "防御", "攻城", "海军", "宗教", "其他"] };
+      return {
+        kinds: ["technologies", "upgrades"],
+        cats: ["军事", "经济", "防御", "攻城", "海军", "宗教", "其他"],
+        groupCats: ["军事", "经济", "防御", "攻城", "海军", "宗教", "其他", "单位升级"]
+      };
     }
-    return { kinds: ["abilities"], cats: [] };
+    return { kinds: ["abilities"], cats: [], groupCats: ACTIVE_GROUP_ORDER };
   }
 
   function allTabItems(data, cfg) {
@@ -544,48 +583,316 @@
     return html;
   }
 
-  function filterEntries(data, tabId) {
+  function deriveBaseName(variants) {
+    var names = variants.map(function (v) { return v.name || ""; });
+    if (!names.length) return "";
+    var allSame = names.every(function (n) { return n === names[0]; });
+    if (allSame) return names[0];
+    var out = names[names.length - 1];
+    var prefixes = ["精锐", "老练", "资深", "老兵", "精英"];
+    for (var i = 0; i < prefixes.length; i++) {
+      var p = prefixes[i];
+      if (out.indexOf(p) === 0 && out.length > p.length) {
+        out = out.slice(p.length);
+        break;
+      }
+      var idx = out.indexOf(p);
+      if (idx > 0) {
+        var cand = out.slice(0, idx) + out.slice(idx + p.length);
+        if (cand) { out = cand; break; }
+      }
+    }
+    return out || names[0];
+  }
+
+  function deriveBaseEnName(variants) {
+    var ens = variants.map(function (v) { return v.enName || ""; });
+    if (!ens.length) return "";
+    var last = ens[ens.length - 1];
+    var allSame = ens.every(function (n) { return n === ens[0]; });
+    if (allSame) return last;
+    return last
+      .replace(/^(Early|Vanguard)\s+/i, "")
+      .replace(/\b(Elite|Veteran|Hardened|Seasoned|Master|Improved|Advanced)\s+/i, "")
+      .trim() || last;
+  }
+
+  function getUnitVariants(data, baseId) {
+    return (data.items.units || []).filter(function (x) { return x.baseId === baseId; })
+      .sort(function (a, b) { return (a.age || 0) - (b.age || 0) || String(a.id).localeCompare(String(b.id)); });
+  }
+
+  function primaryCat(it, tabId) {
+    var cfg = tabConfig(tabId);
+    var cats = it.cats || [];
+    for (var i = 0; i < cfg.groupCats.length; i++) {
+      if (cats.indexOf(cfg.groupCats[i]) !== -1) return cfg.groupCats[i];
+    }
+    return "其他";
+  }
+
+  function findBuildingByRef(ref, data) {
+    var arr = data.items.buildings || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i].baseId === ref || arr[i].id === ref) return arr[i];
+    }
+    return null;
+  }
+
+  // 分组展示的直觉顺序：城镇中心 → 经济建筑 → 军事建筑 → 科技建筑 → 码头 → 宗教建筑 → 防御建筑 → 其他地标/来源
+  function buildingGroupRank(b, tabId) {
+    var id = b.baseId;
+    var cats = b.cats || [];
+    var explicit = {
+      "town-center": 10, "capital-town-center": 10,
+      "mill": 20, "lumber-camp": 21, "mining-camp": 22,
+      "market": tabId === "units" ? 58 : 24,
+      "barracks": 30, "archery-range": 31, "stable": 32, "siege-workshop": 33,
+      "blacksmith": 40, "university": 41,
+      "dock": 50, "harbor": 50,
+      "monastery": 55, "mosque": 55, "prayer-tent": 55, "buddhist-temple": 55,
+      "shinto-shrine": 55, "saga-pillars": 55, "pagoda": 55,
+      "outpost": 56, "fortified-outpost": 56, "tower-house": 56, "wooden-fortress": 56, "toll-outpost": 56,
+      "keep": 57, "castle": 57
+    };
+    if (explicit[id] != null) return explicit[id];
+    if (cats.indexOf("军事") !== -1) return 34;
+    if (cats.indexOf("科技") !== -1) return 42;
+    if (cats.indexOf("经济") !== -1) return 23;
+    if (cats.indexOf("宗教") !== -1) return 55;
+    if (cats.indexOf("防御") !== -1) return 57;
+    if (cats.indexOf("地标/奇观") !== -1) return 60;
+    return 70;
+  }
+
+  function productionBuildingScore(b) {
+    var cats = b.cats || [];
+    var score = 0;
+    if (cats.indexOf("地标/奇观") !== -1) score += 100;
+    if (cats.indexOf("防御") !== -1) score += 20;
+    if (cats.indexOf("军事") !== -1) score += 0;
+    else if (cats.indexOf("经济") !== -1 || cats.indexOf("宗教") !== -1 || cats.indexOf("科技") !== -1) score += 10;
+    else score += 15;
+    return score;
+  }
+
+  // 同一条目可能有多个来源建筑（如兵营 + 城堡 + 地标），
+  // 按“普通生产建筑 > 经济/宗教/科技建筑 > 防御建筑 > 地标”优先选择主来源建筑。
+  function primaryProducedBuildingForGroup(g, data) {
+    var stats = {};
+    g.variants.forEach(function (v, vIdx) {
+      (v.producedBy || []).forEach(function (ref, rIdx) {
+        var b = findBuildingByRef(ref, data);
+        if (!b) return;
+        var sc = productionBuildingScore(b);
+        if (!stats[b.baseId]) {
+          stats[b.baseId] = { building: b, score: sc, count: 0, order: vIdx * 1000 + rIdx };
+        }
+        var st = stats[b.baseId];
+        st.count++;
+        if (sc < st.score) st.score = sc;
+      });
+    });
+    var best = null;
+    Object.keys(stats).forEach(function (k) {
+      var st = stats[k];
+      if (!best || st.score < best.score ||
+          (st.score === best.score && st.count > best.count) ||
+          (st.score === best.score && st.count === best.count && st.order < best.order)) {
+        best = st;
+      }
+    });
+    return best ? best.building : null;
+  }
+
+  function buildGroups(data, tabId) {
+    var cfg = tabConfig(tabId);
+    if (tabId === "units") {
+      var map = new Map();
+      (data.items.units || []).forEach(function (it) {
+        if (!map.has(it.baseId)) map.set(it.baseId, []);
+        map.get(it.baseId).push(it);
+      });
+      var groups = [];
+      map.forEach(function (variants) {
+        variants.sort(function (a, b) { return (a.age || 0) - (b.age || 0) || String(a.id).localeCompare(String(b.id)); });
+        groups.push({ kind: "units", key: variants[0].baseId, variants: variants });
+      });
+      return groups;
+    }
+    return allTabItems(data, cfg).map(function (x) {
+      return { kind: x.kind, key: x.kind + ":" + x.it.id, variants: [x.it] };
+    });
+  }
+
+  function filterGroups(data, tabId) {
     var cfg = tabConfig(tabId);
     var f = state.filter;
-    var entries = allTabItems(data, cfg);
-    if (tabId === "technologies" && f.kind !== "all") {
-      entries = entries.filter(function (x) { return x.kind === f.kind; });
+    var allGroups = buildGroups(data, tabId);
+    var tokens = f.q && f.q.trim() ? f.q.trim().toLowerCase().split(/\s+/) : null;
+
+    function variantHay(v) {
+      return [v.name, v.enName || "", v.id, v.baseId || "", (v.displayClasses || []).join(" "), v.description || ""].join(" ").toLowerCase();
     }
-    if (f.age !== "all") {
-      entries = entries.filter(function (x) { return String(x.it.age) === f.age; });
+    function variantPasses(v, groupBaseHay) {
+      if (f.age !== "all" && String(v.age) !== f.age) return false;
+      if (tabId === "abilities") {
+        if (f.cat !== "all" && (v.active || "none") !== f.cat) return false;
+      } else if (f.cat !== "all") {
+        if ((v.cats || []).indexOf(f.cat) === -1) return false;
+      }
+      if (f.uniq && !v.unique) return false;
+      if (tokens) {
+        var hay = variantHay(v);
+        var qOk = tokens.every(function (t) { return hay.indexOf(t) !== -1; });
+        if (!qOk && groupBaseHay) qOk = tokens.every(function (t) { return groupBaseHay.indexOf(t) !== -1; });
+        if (!qOk) return false;
+      }
+      return true;
     }
-    if (tabId === "abilities") {
-      if (f.cat !== "all") entries = entries.filter(function (x) { return (x.it.active || "none") === f.cat; });
+
+    var filtered = [];
+    allGroups.forEach(function (g) {
+      if (tabId === "technologies" && f.kind !== "all" && g.kind !== f.kind) return;
+      var baseHay = null;
+      if (tabId === "units" && g.variants.length > 1) {
+        baseHay = (deriveBaseName(g.variants) + " " + deriveBaseEnName(g.variants)).toLowerCase();
+      }
+      var matching = [];
+      g.variants.forEach(function (v) { if (variantPasses(v, baseHay)) matching.push(v); });
+      if (!matching.length) return;
+      var gos = [];
+      g.variants.forEach(function (v) { if (typeof v.go === "number") gos.push(v.go); });
+      filtered.push({
+        kind: g.kind, key: g.key, variants: g.variants, matching: matching, rep: matching[0],
+        idx: filtered.length, go: gos.length ? Math.min.apply(null, gos) : 999999
+      });
+    });
+
+    var sections = [];
+    var groupByBuilding = tabId === "units" || tabId === "technologies";
+    if (groupByBuilding) {
+      var bMap = new Map();
+      filtered.forEach(function (g) {
+        var b = primaryProducedBuildingForGroup(g, data);
+        var key = b ? b.baseId : "__other__";
+        if (!bMap.has(key)) {
+          bMap.set(key, {
+            key: key,
+            label: b ? b.name : "其他来源",
+            icon: b && b.icon ? b.icon : "",
+            age: b && b.age ? b.age : 99,
+            rank: b ? buildingGroupRank(b, tabId) : 999,
+            landmark: !!(b && (b.cats || []).indexOf("地标/奇观") !== -1),
+            groups: []
+          });
+        }
+        bMap.get(key).groups.push(g);
+      });
+      var secs = [];
+      bMap.forEach(function (sec) { secs.push(sec); });
+      secs.sort(function (a, b) {
+        return (a.rank - b.rank) || ((a.landmark ? 1 : 0) - (b.landmark ? 1 : 0)) || (a.age - b.age) || String(a.label).localeCompare(String(b.label), "zh");
+      });
+      sections = secs;
     } else if (f.cat !== "all") {
-      entries = entries.filter(function (x) { return (x.it.cats || []).indexOf(f.cat) !== -1; });
-    }
-    if (f.uniq) entries = entries.filter(function (x) { return !!x.it.unique; });
-    if (f.q && f.q.trim()) {
-      var tokens = f.q.trim().toLowerCase().split(/\s+/);
-      entries = entries.filter(function (x) {
-        var it = x.it;
-        var hay = [it.name, it.enName || "", it.id, it.baseId || "", (it.displayClasses || []).join(" "), it.description || ""].join(" ").toLowerCase();
-        return tokens.every(function (t) { return hay.indexOf(t) !== -1; });
+      var singleLabel = tabId === "abilities" ? (ACTIVE_GROUP_LABELS[f.cat] || f.cat) : f.cat;
+      if (filtered.length) sections.push({ key: f.cat, label: singleLabel, groups: filtered });
+    } else {
+      var map = new Map();
+      filtered.forEach(function (g) {
+        var key = tabId === "abilities" ? (g.rep.active || "none") : primaryCat(g.rep, tabId);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(g);
+      });
+      cfg.groupCats.forEach(function (key) {
+        if (!map.has(key)) return;
+        var label = tabId === "abilities" ? (ACTIVE_GROUP_LABELS[key] || key) : key;
+        sections.push({ key: key, label: label, groups: map.get(key) });
       });
     }
-    return entries;
+
+    // 分组内按游戏内顺序（go：生产卡位 / 研究列表序号）排序，缺省时保持原顺序
+    sections.forEach(function (sec) {
+      sec.groups.sort(function (a, b) {
+        return (a.go - b.go) || (a.idx - b.idx);
+      });
+    });
+
+    var totalVariants = 0;
+    allGroups.forEach(function (g) { totalVariants += g.variants.length; });
+    var matchedVariants = 0;
+    filtered.forEach(function (g) { matchedVariants += g.matching.length; });
+    return {
+      sections: sections,
+      matchedGroups: filtered.length,
+      matchedVariants: matchedVariants,
+      totalGroups: allGroups.length,
+      totalVariants: totalVariants
+    };
   }
 
   function updateList(civ, data, tabId) {
-    var entries = filterEntries(data, tabId);
-    var grid = document.getElementById("itemGrid");
+    var res = filterGroups(data, tabId);
+    var box = document.getElementById("itemGrid");
     var summary = document.getElementById("resultSummary");
-    if (!grid) return;
+    if (!box) return;
     if (summary) {
-      var cfg = tabConfig(tabId);
-      var total = allTabItems(data, cfg).length;
-      summary.innerHTML = "<span>显示 <b>" + entries.length + "</b> / " + total + " 个条目</span><span>点击卡片查看完整数据</span>";
+      if (tabId === "units") {
+        summary.innerHTML = "<span>显示 <b>" + res.matchedGroups + "</b> / " + res.totalGroups + " 个兵种 · " + res.matchedVariants + " / " + res.totalVariants +
+          " 个时代版本</span><span>按生产建筑分组 · 点击卡片查看各时代数据</span>";
+      } else if (tabId === "technologies") {
+        summary.innerHTML = "<span>显示 <b>" + res.matchedGroups + "</b> / " + res.totalGroups + " 个条目</span><span>按研究建筑分组 · 点击卡片查看完整数据</span>";
+      } else {
+        summary.innerHTML = "<span>显示 <b>" + res.matchedGroups + "</b> / " + res.totalGroups + " 个条目</span><span>点击卡片查看完整数据</span>";
+      }
     }
-    if (!entries.length) {
-      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><b>没有找到匹配的条目</b>试试调整筛选条件，或更换搜索关键词</div>';
+    if (!res.matchedGroups) {
+      box.innerHTML = '<div class="empty-state"><b>没有找到匹配的条目</b>试试调整筛选条件，或更换搜索关键词</div>';
       return;
     }
-    grid.innerHTML = entries.map(function (x) { return itemCardHtml(x.kind, x.it); }).join("");
+    box.innerHTML = res.sections.map(function (sec) {
+      var countLabel = tabId === "units" ? sec.groups.length + " 个兵种" : sec.groups.length + " 项";
+      var cards = sec.groups.map(function (g) {
+        if (tabId === "units") return unitGroupCardHtml(g);
+        return itemCardHtml(g.kind, g.rep);
+      }).join("");
+      var secIcon = sec.icon ? '<span class="cat-group-icon"><img src="' + esc(sec.icon) + '" alt="" loading="lazy" onerror="this.remove()"></span>' : "";
+      return '<section class="cat-group"><div class="cat-group-head"><h3>' + secIcon + esc(sec.label) + '</h3><span class="cat-count">' + countLabel + '</span></div><div class="item-grid">' + cards + "</div></section>";
+    }).join("");
+  }
+
+  function unitGroupCardHtml(g) {
+    var variants = g.variants;
+    var rep = g.rep;
+    var multi = variants.length > 1;
+    var baseName = multi ? deriveBaseName(variants) : rep.name;
+    var baseEn = multi ? deriveBaseEnName(variants) : (rep.enName || "");
+    var unique = variants.some(function (v) { return v.unique; });
+    var ageBadges = variants.map(function (v) {
+      var a = AGE_INFO[v.age];
+      if (!a) return v.age ? '<span class="badge">' + esc(v.age) + "</span>" : "";
+      return '<span class="badge age age-' + v.age + (v.id === rep.id ? " current" : "") + '" title="' + a.name + " · " + esc(v.name) + '">' + a.roman + "</span>";
+    }).join("");
+    var badges = ageBadges + (unique ? '<span class="badge unique">独特</span>' : "");
+    var costs = costChips(rep.costs);
+    var parts = [];
+    if (rep.hitpoints != null) parts.push("生命值 <b>" + fmtNum(rep.hitpoints) + "</b>");
+    if (rep.armor && rep.armor.length) parts.push("护甲 <b>" + esc(armorText(rep.armor)) + "</b>");
+    if (rep.movement && rep.movement.speed != null) parts.push("移速 <b>" + fmtNum(rep.movement.speed) + "</b>");
+    if (rep.sight && rep.sight.base != null) parts.push("视野 <b>" + fmtNum(rep.sight.base) + "</b>");
+    var stats = parts.length ? '<div class="card-stats">' + parts.map(function (p) { return "<span>" + p + "</span>"; }).join("") + "</div>" : "";
+    var desc = rep.description ? '<p class="card-desc">' + esc(rep.description) + "</p>" : '<p class="card-desc">暂无描述</p>';
+    var dcls = (rep.displayClasses || []).join(" · ");
+    var tip = multi ? "时代版本：" + variants.map(function (v) { return v.name; }).join(" / ") : rep.name;
+    return '<button class="item-card ' + (unique ? "is-unique " : "") + 'unit-group-card" data-kind="units" data-id="' + esc(rep.id) + '" title="' + esc(tip) + '">' +
+      '<div class="card-top">' + iconHtml(rep, "units") +
+      '<div class="card-title"><span class="item-name">' + esc(baseName) + '</span><span class="item-en">' + esc(baseEn) + "</span>" +
+      '<div class="badges">' + badges + "</div></div></div>" +
+      (costs ? '<div class="cost-row">' + costs + "</div>" : "") +
+      stats + desc +
+      '<div class="card-foot"><span class="dcls">' + esc(dcls || "兵种") + '</span><span class="arrow">' + (multi ? "含 " + variants.length + " 个时代 · 查看 →" : "查看详情 →") + "</span></div>" +
+      "</button>";
   }
 
   function itemCardHtml(kind, it) {
@@ -819,6 +1126,17 @@
       "<h2>" + esc(it.name) + "</h2>" +
       '<div class="modal-en">' + esc(it.enName || "") + (it.baseId ? " · 基础 ID：" + esc(it.baseId) : "") + "</div></div></div>";
 
+    var variants = kind === "units" ? getUnitVariants(data, it.baseId) : [it];
+    if (variants.length > 1) {
+      body += '<div class="variant-tabs" role="tablist" aria-label="时代版本"><span class="variant-label">时代版本</span>' +
+        variants.map(function (v) {
+          var active = v.id === it.id;
+          return '<button class="variant-tab' + (active ? " active" : "") + '" data-variant-id="' + esc(v.id) + '" role="tab" aria-selected="' + (active ? "true" : "false") + '">' +
+            (AGE_INFO[v.age] ? '<span class="variant-age">' + AGE_INFO[v.age].roman + "</span>" : "") +
+            "<span>" + esc(v.name) + "</span></button>";
+        }).join("") + "</div>";
+    }
+
     if (it.description) body += '<p class="modal-desc">' + esc(it.description) + "</p>";
 
     var costsHtml = costList(it.costs, kind);
@@ -929,6 +1247,29 @@
 
     modalRoot.onclick = function (e) {
       if (e.target.closest("[data-close]")) { closeModalRoute(); return; }
+      var vbtn = e.target.closest(".variant-tab[data-variant-id]");
+      if (vbtn) {
+        var newId = vbtn.dataset.variantId;
+        if (newId === it.id) return;
+        var vars = getUnitVariants(data, it.baseId);
+        var nv = null;
+        for (var vi = 0; vi < vars.length; vi++) if (vars[vi].id === newId) { nv = vars[vi]; break; }
+        if (!nv) return;
+        var r = parseHash();
+        var newHash = r.view === "civ" ? "#/civ/" + r.slug + "/" + r.tab + "/" + encodeURIComponent(newId) : "";
+        var replaced = false;
+        if (newHash) {
+          try { history.replaceState(null, "", newHash); replaced = true; } catch (err) { replaced = false; }
+        }
+        if (!replaced) {
+          if (newHash) location.hash = newHash;
+          return;
+        }
+        renderModal("units", nv, civ, data);
+        var sc = document.querySelector(".modal-scroll");
+        if (sc) sc.scrollTop = 0;
+        return;
+      }
       var chip = e.target.closest(".rel-chip[data-kind]");
       if (chip) {
         openItemRoute(civ.slug, tabForKind(chip.dataset.kind), chip.dataset.id);
